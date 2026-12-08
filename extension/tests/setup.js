@@ -17,6 +17,10 @@ global.chrome = {
     onMessage: { addListener: jest.fn() },
     onInstalled: { addListener: jest.fn() },
   },
+  tabs: {
+    query: jest.fn().mockResolvedValue([{ id: 1 }]),
+    sendMessage: jest.fn(),
+  },
   action: {
     setBadgeText: jest.fn(),
     setBadgeBackgroundColor: jest.fn(),

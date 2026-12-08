@@ -47,10 +47,56 @@ let pendingReprocess = false;
 let foundCount = 0;
 let classifiedCount = 0;
 
+// The adapter this page is running, so the popup's answer can name it.
+let activeAdapter = null;
+
 // Whether the server has a vision model configured (reported by /health).
 // When false, media-dominant posts are marked "not analyzed yet" rather than
 // judged from scraped metadata. Flipped on once a vision model is plugged in.
 let visionAvailable = false;
+
+// Answers the popup's question about this page. Request-response only: the
+// popup asks when the user opens it, and nothing is written down. A badge
+// cannot carry this - it has a fade timer and a 3s rescan racing each other,
+// and on a page that legitimately has no posts it would sit there crying wolf.
+if (typeof browser !== 'undefined' && browser.runtime?.onMessage) {
+  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === 'GET_PAGE_SCAN') {
+      try {
+        if (!settings.enabled) {
+          sendResponse({ platform: null, disabled: true });
+          return false;
+        }
+        // Counted now, from the DOM, not accumulated: accumulated state needed
+        // resetting on navigation, which only YouTube reports.
+        // Scoped to the adapter's own elements and skipping hidden subtrees -
+        // YouTube keeps the home feed in the DOM behind [hidden] after you
+        // open a video, and counting it reported the previous page.
+        const els = activeAdapter
+          ? Array.from(document.querySelectorAll(activeAdapter.baseSelector))
+              .filter((el) => !el.closest('[hidden]'))
+          : [];
+        const outcome = (v) => els.filter((el) => el.getAttribute(PROCESSED_ATTR) === v).length;
+        sendResponse({
+          platform: activeAdapter ? activeAdapter.platform : null,
+          onPage: els.length,
+          classified: outcome('true'),
+          failed: outcome('failed'),
+          mediaUnanalyzed: outcome('media-unanalyzed'),
+          // Deliberate outcomes, not pending ones: thin text and allowlisted
+          // authors. Without these they read as "none classified yet" forever.
+          skipped: outcome('skipped') + outcome('allowed'),
+        });
+      } catch (e) {
+        // The selector code itself failed - which is adapter breakage, and
+        // exactly what this feature exists to surface. Report it rather than
+        // letting the port close and look like an unsupported tab.
+        sendResponse({ platform: null, error: (e && e.message) || String(e) });
+      }
+    }
+    return false;
+  });
+}
 
 // Debug logger - only logs when debug._enabled is true
 const debug = {
@@ -687,6 +733,11 @@ window.IntentKeeperCore = {
     }
 
     createStatusBadge(adapter.platform, connected);
+    // Only now: past the enabled check, past the health check, and about to
+    // scan. Before this point the popup has nothing true to say about the
+    // page, and saying it anyway blamed the adapter for a disabled extension
+    // or an unreachable server.
+    activeAdapter = adapter;
     processItems(adapter);
     setupObserver(adapter);
 

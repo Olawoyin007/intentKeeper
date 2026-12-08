@@ -65,6 +65,20 @@
       color: #f87171;
     }
 
+    .page-scan {
+      margin: -4px 0 10px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      line-height: 1.4;
+      background: rgba(255, 255, 255, 0.04);
+      color: #9aa4b2;
+    }
+    .page-scan.blind {
+      background: rgba(255, 176, 32, 0.10);
+      color: #e0b050;
+    }
+
     .status-dot {
       width: 6px;
       height: 6px;
@@ -240,6 +254,8 @@
     <span class="status-dot"></span>
     <span id="status-text">Checking connection...</span>
   </div>
+
+  <div id="page-scan" class="page-scan" hidden></div>
 
   <div class="section-label">Display</div>
   <div class="group">

@@ -145,9 +145,13 @@ Visual Treatment Applied (classifier.js)
 │  │   (Phase 6.2)    │  │ - Corrections│  │   add/remove     │  │
 │  │ - Confidence UI  │  │   few-shot   │  │ - My Corrections │  │
 │  │   (Phase 6.4)    │  │   injection  │  │   count + clear  │  │
-│  │ - Correction     │  │   (6.5)      │  │                  │  │
-│  │   picker (6.5)   │  │              │  │                  │  │
-│  └────────┬─────────┘  └──────────────┘  └──────────────────┘  │
+│  │ - Correction     │  │   (6.5)      │  │ - Page scan      │  │
+│  │   picker (6.5)   │  │              │  │   panel (#160)   │  │
+│  └────────┬─────────┘  └──────────────┘  └────────┬─────────┘  │
+│           │                                        │             │
+│           │◄──────── GET_PAGE_SCAN ────────────────┘             │
+│           │   popup asks the active tab what its adapter can     │
+│           │   see; answered from the DOM, nothing stored         │
 │           │ uses platform adapters                               │
 │  ┌────────┴──────────────────────────────────────────────────┐  │
 │  │  Platform Adapters (extension/platforms/)                  │  │

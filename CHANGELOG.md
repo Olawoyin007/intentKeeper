@@ -4,6 +4,79 @@ All notable changes to IntentKeeper are documented here.
 
 ## [Unreleased]
 
+### Added
+- **The popup now tells you what the current page can actually see (#160).**
+  When a platform renames the selector an adapter hangs off, the page simply
+  stops being tagged - which from the feed's side looks exactly like nothing
+  worth flagging. A dead adapter could sit unnoticed indefinitely, which is the
+  worst failure available to a scraper-based tool.
+  Open the popup on a supported page and it reports either
+  `No twitter posts recognised on this page` - with the caveat that this is
+  normal on settings and profile pages and only suspicious on a feed - or a
+  breakdown of what happened to the posts it did find, for example
+  `30 posts on this page: 10 classified, 20 media not analysed. Set
+  OLLAMA_VISION_MODEL to include the media ones.`
+  The breakdown is additive rather than a single verdict. An earlier version
+  picked one outcome by precedence, which meant three posts failing during a
+  two-second server blip outranked two hundred successes for the life of the
+  page, and the vision-model hint could only fire on a feed that was 100% media
+  - a dead branch on any real page. Deliberate outcomes are named as such:
+  allowlisted authors and thin-text posts read as `skipped`, not as pending.
+  It states what was seen rather than diagnosing - a quiet page and a broken
+  adapter are indistinguishable from inside the extension.
+  **Counted from the DOM when asked, not accumulated.** The first version kept
+  running counters and a sticky "has matched" flag, which needed resetting on
+  navigation - and only YouTube reports navigation, so Twitter and Reddit
+  answered about whichever page matched first, and a restored feed whose posts
+  were all already tagged read as blind. The DOM already records the outcome on
+  every post, so the answer is a handful of `querySelectorAll` calls at the
+  moment you ask. No counters, no reset logic, no navigation hooks.
+  Three states that would otherwise read as the feature being broken are now
+  named. A page loaded while the extension was switched off is never scanned,
+  because `init()` returns early and nothing re-runs it when the toggle flips -
+  the panel says `This page has not been scanned. Reload it to start reading
+  posts.` rather than going blank. (The underlying inert toggle is pre-existing
+  and not fixed here; this change makes it visible and tells you what to do.) With the extension switched off - the state someone is most likely to
+  be in when they open the popup to check - the panel says
+  `intentKeeper is off. Posts on this page are not being read.` rather than
+  going blank. And if the selector code itself throws, which on Reddit is a
+  getter that sniffs the DOM, that is reported rather than closing the port and
+  looking identical to an unsupported tab. That last one matters because a
+  throwing selector *is* adapter breakage, and silence there would be the
+  feature failing at its only job.
+  Counts are scoped to the adapter's own elements and skip hidden subtrees,
+  because YouTube keeps the home feed in the DOM behind `[hidden]` after you
+  open a video - counting it reported the previous page. And the content script
+  only answers once `init()` is past its enabled and health checks, so a
+  disabled extension or an unreachable server produces silence rather than a
+  claim about a pipeline that never started.
+  Request-response only: the popup asks when you open it, nothing is stored and
+  nothing leaves the machine. No new permissions - `tabs.query` returns the id
+  without `tabs` access, and the content scripts are already declared for these
+  hosts.
+  **This deliberately does not live on the status badge.** That was tried first
+  and abandoned over eight review rounds. The badge has a fade timer racing a
+  3-second rescan, so the message never clears; and because a settings page, a
+  Shorts tab and a broken adapter all match nothing, it sat there crying wolf
+  about adapters that were working. Every attempt to tell those apart by URL
+  grew a longer list of exceptions. The popup has none of those problems,
+  because you only see it when you went looking.
+
+### Tests
+- 14 tests, taking the extension suite from 118 to 132. Eleven cover the
+  popup's reporting - the blind case, a working page, failures not burying
+  successes, a mixed media page, deliberate skips, pending items, the extension
+  being off, a page that was never scanned, a selector that threw, and a tab
+  with no content script. Three cover the `GET_PAGE_SCAN` message contract itself, because
+  the popup tests assert against a hand-written mock of the response.
+  Both sides of that contract are pinned: renaming the message type in
+  `core/classifier.js` fails 2 tests and renaming it in `popup/popup.js` fails
+  1, verified by doing each. An earlier version of this entry claimed that and
+  was only half right - the popup side failed nothing. The equivalent test in
+  the abandoned badge version passed against both the working and the broken
+  code, which is why reintroducing the bug is now a step rather than an
+  assumption.
+
 ### Security
 - **`picomatch` ReDoS (GHSA-fc5q-39xc-vjpf, high) is accepted, not fixed - there
   is no fix to apply.** `npm audit` reports it 36 times, which is one advisory
