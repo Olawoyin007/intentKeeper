@@ -5,24 +5,28 @@ All notable changes to IntentKeeper are documented here.
 ## [Unreleased]
 
 ### Security
-- **`picomatch` ReDoS (GHSA-fc5q-39xc-vjpf, high) is accepted, not fixed - there
-  is no fix to apply.** `npm audit` reports it 36 times, which is one advisory
-  counted once per dependency path. Triaged 2026-11-18 against the GitHub
-  advisory API rather than npm's suggestion:
-  - vulnerable range is `<= 4.0.7`, and **4.0.7 is the newest version
-    published** - the advisory lists no patched version, so an `overrides` pin
-    has nothing to point at.
-  - npm's `fixAvailable` suggests `jest` 30.2.0, which is a **downgrade** from
-    the 30.5.2 already installed. Following it would move backwards and still
-    not fix it.
-  - `picomatch` reaches the tree only through jest internals (`jest-util`,
-    `jest-haste-map`, `anymatch`, `fdir`, `@parcel/watcher`). Dropping it means
-    dropping jest.
-  - Dev-only, like every advisory in this toolchain: the extension's
-    `dependencies` block is empty and it ships no `node_modules`. GitHub's own
-    Dependabot raises no alert for it.
-  Revisit when upstream publishes a patched `picomatch`. Recorded here so the
-  next `npm audit` does not start this investigation again.
+- Cleared **6 advisories** in the extension's dev toolchain - 2 high, 4
+  moderate, which `npm audit` reports as 11 because it counts dependency paths
+  rather than advisories. Three `overrides` floors raised: `minimatch`
+  `^11.0.12` (quadratic compile time on long wildcards, cache retention, and an
+  `escape()` mismatch), `glob` `^15.0.3` (two `ignore`-pattern bypasses), and
+  `ws` `^8.23.2` (memory-exhaustion DoS via unbounded automatic pong
+  responses). `npm audit` goes to 0.
+  `minimatch` and `glob` were already pinned in v0.7.1; these advisories are
+  newer than the floors set then, which is the normal shape of this rather than
+  a regression. `glob` needed a major bump to 15, and npm's own `fixAvailable`
+  again suggested downgrading jest, which would not have fixed it.
+  `glob` 15 and its `path-scurry` 4 raise the dev toolchain's engine floor to
+  Node `20 || >=22`, so Node 18 now fails `npm ci` with EBADENGINE. CI runs
+  Node 22 and the repo documents no Node floor, so nothing in it breaks.
+  Dev-only throughout: the extension's `dependencies` block is empty and it
+  ships no `node_modules`.
+- **`picomatch` ReDoS (GHSA-fc5q-39xc-vjpf) was withdrawn upstream on
+  2026-11-18** and no longer appears in `npm audit`. It is recorded here
+  because #159 documented it as an accepted, unfixable risk - every published
+  version was in range and there was nothing to pin to - and that triage is now
+  closed by the advisory being retracted rather than by any change on our side.
+  `picomatch` is untouched at 4.0.7. Nobody needs to re-open this.
 - Dismissed Dependabot alert #22 (`deepmerge`, GHSA-gcqx-w48m-w2h4) as
   inaccurate. The advisory was **withdrawn upstream on 2026-11-16** - there is
   no vulnerability and no patched version because it was retracted.
