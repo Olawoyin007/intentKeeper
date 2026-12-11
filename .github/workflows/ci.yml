@@ -68,6 +68,31 @@ jobs:
         if: steps.docs-check.outputs.docs_only != 'true'
         run: pytest tests/ -v --cov=server --cov-report=term-missing
 
+  doc-integrity:
+    name: Docs agree with the repo
+    runs-on: ubuntu-latest
+
+    # No docs-only skip: a documentation change is exactly when this matters.
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pytest pytest-cov
+
+      - name: Check documentation agrees with the repo
+        run: python scripts/check_docs.py
+
+      - name: Check version strings are consistent
+        run: python scripts/check_version.py
+
   protect-manifesto:
     name: Protect MANIFESTO.md
     runs-on: ubuntu-latest

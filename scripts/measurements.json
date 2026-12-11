@@ -1,0 +1,49 @@
+{
+  "_README": [
+    "The one authoritative record of intentKeeper's measured figures.",
+    "",
+    "Counts derivable from the repo (eval set sizes, test counts) are NOT listed",
+    "here - scripts/check_docs.py computes those from the files themselves, so they",
+    "cannot drift. This holds only figures that came out of a run.",
+    "",
+    "When you re-measure, change it HERE and run:",
+    "    python scripts/check_docs.py",
+    "which will name every document still carrying the old number.",
+    "",
+    "Every figure needs its model and date. Accuracy and false-positive rate are",
+    "separate concerns measured on separate sets - do not quote one as the other."
+  ],
+
+  "accuracy": {
+    "_what": "Loud-manipulation accuracy on the benchmark set. Measures recall on obvious cases only; it does NOT test false positives.",
+    "correct": 101,
+    "total": 105,
+    "model": "llama3.1:8b",
+    "date": "2026-07-10",
+    "set": "eval/test_set.yaml",
+    "reproduce": "python eval/run_eval.py"
+  },
+
+  "false_positives": {
+    "_what": "The counterweight to accuracy, and the reason the Chrome Web Store submission was halted. Ordinary good content run through the classifier.",
+    "flagged": 30,
+    "total": 74,
+    "percent": 41,
+    "groups": 16,
+    "hidden_or_blurred": 10,
+    "confidence_range": "0.80 to 0.90",
+    "model": "llama3.1:8b",
+    "date": "2026-10-22",
+    "set": "eval/false_positive_set.yaml",
+    "reproduce": "python eval/run_false_positive_eval.py",
+    "note": "Publish this rate alongside any accuracy claim. The product claim is the measured mechanism, never 'this protects your attention'."
+  },
+
+  "ci_eval": {
+    "_what": "The smaller gated eval. Exits 1 below the macro-F1 threshold, which is a gate firing and not an error.",
+    "total": 46,
+    "threshold_macro_f1": 0.7,
+    "set": "tests/eval/ground_truth.yaml",
+    "reproduce": "python tests/eval/run_eval.py"
+  }
+}
