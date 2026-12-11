@@ -3,7 +3,7 @@
 Classification accuracy on the labeled eval set (`eval/test_set.yaml`).
 Higher accuracy = fewer wrong classifications on real social media content.
 
-_Last full benchmark: 2026-04-26 14:24 UTC, on the then-80-example set._
+_Last full benchmark: 2026-04-26 14:24 UTC, on the then-80-example set._  <!-- historical -->
 
 > **2026-07-13 spot-check (full 105-example set, 11 models).**
 > Supersedes the single-model 2026-07-10 spot-check below with a full sweep.
@@ -36,7 +36,7 @@ _Last full benchmark: 2026-04-26 14:24 UTC, on the then-80-example set._
 > All four misses are `engagement_bait` boundary cases. Other models were not
 > re-measured on the 105 set; their most recent numbers are the 2026-06-14 table below.
 
-> **2026-06-14 spot-check (98-example set).** The eval set has since grown to 98
+> **2026-06-14 spot-check (98-example set).** The eval set has since grown to 98  <!-- historical -->
 > examples with harder boundary cases, so the headline numbers have moved:
 >
 > | Model | Min VRAM | Accuracy |
@@ -52,6 +52,7 @@ _Last full benchmark: 2026-04-26 14:24 UTC, on the then-80-example set._
 
 ---
 
+<!-- historical:start -->
 ## Overall Accuracy (80-example set, 2026-04-26)
 
 | Model | Size | Min VRAM | Accuracy | Avg Latency/item |
@@ -85,6 +86,8 @@ Accuracy broken down by intent. Low scores highlight where a model struggles.
 | `phi3.5:latest` | 82% | 92% | 90% | 57% | 82% | 23% |
 | `qwen2.5:1.5b-instruct` | 91% | 50% | 70% | 83% | 27% | 31% |
 | `gemma:2b-instruct` | 82% | 67% | 60% | 57% | 18% | 8% |
+
+<!-- historical:end -->
 
 ---
 

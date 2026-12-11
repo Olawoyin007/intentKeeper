@@ -2,6 +2,7 @@
 
 > **Before any PR**: read `MERGE_CHECKLIST.md`
 > **Before any release**: run `python3 scripts/check_version.py`
+> **Short version of this file, for any coding agent**: `AGENTS.md`
 
 ## Project Overview
 
@@ -22,7 +23,7 @@ intentkeeper-server
 # or
 uvicorn server.api:app --reload --port 8420
 
-# Run unit tests (93 tests, Ollama not required - all mocked)
+# Run unit tests (111 tests, Ollama not required - all mocked)
 pytest tests/
 
 # Run tests with coverage
@@ -35,6 +36,7 @@ python eval/run_eval.py --filter ragebait  # one intent only
 
 # Version consistency check
 python3 scripts/check_version.py
+python3 scripts/check_docs.py            # Verify docs agree with the repo's own numbers
 
 # Linting and formatting
 ruff check server/
@@ -103,7 +105,7 @@ Further improvement requires fine-tuning, not prompt engineering.
 
 ```
 tests/
-├── test_classifier.py       # 93 tests: classifier, API endpoints, cache, edge cases, concurrency
+├── test_classifier.py       # part of 111 tests: classifier, API endpoints, cache, edge cases, concurrency
 ├── test_eval.py             # Eval harness validation
 └── test_reddit_adapter.py   # Reddit DOM adapter structural tests
 
