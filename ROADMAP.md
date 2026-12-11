@@ -559,7 +559,8 @@ keeps the audience to people who have read the limits.
 
 **Stats**:
 
-- ~96% eval accuracy on the expanded 105-example set (llama3.1:8b); the earlier 80-example set peaked at 98% (prompt ceiling)  <!-- historical -->
+- ~96% eval accuracy on the expanded 105-example set (llama3.1:8b)
+  - the earlier 80-example set peaked at 98%, a prompt ceiling  <!-- historical -->
 - 6 intent categories (ragebait, fearmongering, hype, engagement_bait, divisive, genuine)
 - 3 platforms (Twitter/X, YouTube, Reddit)
 - 4 browsers: Chrome, Brave, Edge, Opera

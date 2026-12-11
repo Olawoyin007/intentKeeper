@@ -57,6 +57,8 @@ HISTORICAL = "<!-- historical -->"
 HISTORICAL_START = "<!-- historical:start -->"
 HISTORICAL_END = "<!-- historical:end -->"
 
+DEAD_PATTERNS = []
+
 SCORE = re.compile(r"\b(\d{1,4})\s*/\s*(\d{2,4})\b")
 
 
@@ -104,40 +106,50 @@ def derive_pytest_count():
     return int(match.group(1)) if match else None
 
 
-def derive_jest_count():
-    """Jest assertions, if node is available. Returns None when it is not."""
-    result = subprocess.run(
-        ["npx", "jest", "--listTests"],
-        cwd=ROOT / "extension",
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return None
-    return len([line for line in result.stdout.splitlines() if line.strip().endswith(".js")])
-
-
 # ---------------------------------------------------------------------------
 # Scanning
 # ---------------------------------------------------------------------------
 
 
+class UnclosedHistoricalBlock(Exception):
+    """A historical block that runs to end of file, silencing the checker."""
+
+
 def iter_lines():
+    """Every (path, line number, text) in the current-state documents.
+
+    Skips lines marked historical, and everything inside a historical block.
+
+    A line carrying BOTH markers is documentation *about* the syntax, not a
+    block boundary - checking start before end would open a block that never
+    closes and silently stop scanning the rest of the file. An unclosed block
+    at EOF is reported rather than trusted, for the same reason: a typo in a
+    marker must not disable the checker.
+    """
     for relative in CURRENT_STATE_DOCS:
         path = ROOT / relative
         if not path.exists():
             continue
         inside_block = False
+        opened_at = None
         for number, text in enumerate(path.read_text().splitlines(), start=1):
-            if HISTORICAL_START in text:
-                inside_block = True
+            has_start, has_end = HISTORICAL_START in text, HISTORICAL_END in text
+            if has_start and has_end:
                 continue
-            if HISTORICAL_END in text:
+            if has_start:
+                inside_block, opened_at = True, number
+                continue
+            if has_end:
                 inside_block = False
                 continue
             if inside_block or HISTORICAL in text:
                 continue
             yield relative, number, text
+        if inside_block:
+            raise UnclosedHistoricalBlock(
+                f"{relative}:{opened_at}: {HISTORICAL_START} is never closed, so "
+                f"everything after it went unchecked. Add {HISTORICAL_END}."
+            )
 
 
 def check_declared_score(label, correct, total, only_on=None):
@@ -167,17 +179,45 @@ def check_declared_score(label, correct, total, only_on=None):
     return problems
 
 
-def check_count(label, truth, patterns):
-    problems = []
+def iter_windows():
+    """Single lines, and each adjacent pair joined.
+
+    Documents are hard-wrapped, so a count phrase routinely straddles a line
+    break ("all\n~1554 collected"). Scanning single lines only, this was missed
+    silently, which is the worst failure mode for a checker. Pairs are attributed
+    to the first line and findings are de-duplicated by value.
+    """
+    previous = None
     for relative, number, text in iter_lines():
-        for pattern in patterns:
-            for found in re.finditer(pattern, text):
+        yield relative, number, text
+        if previous and previous[0] == relative and previous[1] == number - 1:
+            yield relative, previous[1], previous[2] + " " + text
+        previous = (relative, number, text)
+
+
+def check_count(label, truth, patterns):
+    """A derived count, wherever the documents state it.
+
+    Also records which patterns matched nothing. A pattern that matches no line
+    is not a passing check, it is an unchecked number - this is reported, so
+    coverage cannot quietly shrink when a document is reworded.
+    """
+    problems = {}
+    for pattern in patterns:
+        hits = 0
+        for relative, number, text in iter_windows():
+            # hard wrapping leaves runs of whitespace at a join; a pattern with
+            # a single space in it would miss them
+            for found in re.finditer(pattern, " ".join(text.split())):
+                hits += 1
                 stated = int(found.group(1).replace(",", ""))
                 if stated != truth:
-                    problems.append(
-                        f"{relative}:{number}: {label} stated as {stated}, actual is {truth}"
+                    problems[(relative, number, stated)] = (
+                        f"{relative}:{number}: {label} stated as {stated}, " f"actual is {truth}"
                     )
-    return problems
+        if hits == 0:
+            DEAD_PATTERNS.append(f"{label}: /{pattern}/")
+    return list(problems.values())
 
 
 # ---------------------------------------------------------------------------
@@ -200,12 +240,10 @@ def main():
     for name, count in sizes.items():
         print(f"  {name:16} {count}")
 
-    pytest_count = jest_count = None
+    pytest_count = None
     if not args.no_tests:
         pytest_count = derive_pytest_count()
-        jest_count = derive_jest_count()
         print(f"  pytest           {pytest_count if pytest_count else 'could not collect'}")
-        print(f"  jest suites      {jest_count if jest_count is not None else 'node unavailable'}")
     print()
 
     accuracy = facts["accuracy"]
@@ -222,6 +260,21 @@ def main():
     print()
 
     problems = []
+    # measurements.json must not restate a count the script can derive: a
+    # declared total that drifts from the data silently unchecks every figure
+    # written against it.
+    for label, declared, derived in [
+        ("accuracy.total", accuracy["total"], sizes["benchmark"]),
+        ("false_positives.total", fp["total"], sizes["fp_benign"]),
+        ("false_positives.groups", fp["groups"], sizes["fp_groups"]),
+        ("ci_eval.total", facts["ci_eval"]["total"], sizes["ci_eval"]),
+    ]:
+        if declared != derived:
+            problems.append(
+                f"scripts/measurements.json: {label} is {declared}, but the data "
+                f"holds {derived}. Every figure written against {declared} is now "
+                f"unchecked."
+            )
     problems += check_declared_score(
         "accuracy baseline",
         accuracy["correct"],
@@ -232,7 +285,7 @@ def main():
     problems += check_count(
         "false-positive percentage",
         fp["percent"],
-        [r"(\d{1,2})% of (?:ordinary|benign)", r"- \*\*(\d{1,2})%"],
+        [r"(\d{1,2})% of (?:ordinary|benign)", r"flagged as manipulation - (\d{1,2})%"],
     )
     problems += check_count(
         "benchmark eval size",
@@ -255,11 +308,15 @@ def main():
             pytest_count,
             [
                 r"\((\d{2,4}) tests",
-                r"# (\d{2,4}) tests:",
-                r"(\d{2,4}) unit tests",
-                r"pytest \((\d{2,4})\)",
+                r"# (\d{2,4}) tests",
             ],
         )
+
+    if DEAD_PATTERNS:
+        print("Patterns that matched nothing (those numbers are unchecked):")
+        for dead in DEAD_PATTERNS:
+            print(f"  {dead}")
+        print()
 
     if not problems:
         print("Every current-state document agrees with the repo.")

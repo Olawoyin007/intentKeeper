@@ -13,7 +13,6 @@
     "Every figure needs its model and date. Accuracy and false-positive rate are",
     "separate concerns measured on separate sets - do not quote one as the other."
   ],
-
   "accuracy": {
     "_what": "Loud-manipulation accuracy on the benchmark set. Measures recall on obvious cases only; it does NOT test false positives.",
     "correct": 101,
@@ -23,9 +22,8 @@
     "set": "eval/test_set.yaml",
     "reproduce": "python eval/run_eval.py"
   },
-
   "false_positives": {
-    "_what": "The counterweight to accuracy, and the reason the Chrome Web Store submission was halted. Ordinary good content run through the classifier.",
+    "_what": "The counterweight to accuracy: ordinary good content run through the classifier. Not the figure the store submission was halted on - that was the first measurement, 10 of 27 (37%) on gemma3:12b, 2026-08-23. The rate went UP as the set widened, which is the expected direction: the original 27 items leaned toward content the tool handles.",
     "flagged": 30,
     "total": 74,
     "percent": 41,
@@ -36,9 +34,9 @@
     "date": "2026-10-22",
     "set": "eval/false_positive_set.yaml",
     "reproduce": "python eval/run_false_positive_eval.py",
-    "note": "Publish this rate alongside any accuracy claim. The product claim is the measured mechanism, never 'this protects your attention'."
+    "note": "Publish this rate alongside any accuracy claim. The product claim is the measured mechanism, never 'this protects your attention'.",
+    "first_measurement": "10/27 = 37%, gemma3:12b, 2026-08-23 - the halt figure"
   },
-
   "ci_eval": {
     "_what": "The smaller gated eval. Exits 1 below the macro-F1 threshold, which is a gate firing and not an error.",
     "total": 46,

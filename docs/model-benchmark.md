@@ -69,7 +69,6 @@ _Last full benchmark: 2026-04-26 14:24 UTC, on the then-80-example set._  <!-- h
 | `qwen2.5:1.5b-instruct` | 983 MB | CPU / Any | **61%** (49/80) | 2.0s |
 | `gemma:2b-instruct` | 1.6 GB | 4 GB | **49%** (39/80) | 1.9s |
 
-<!-- historical:end -->
 ## Per-Intent Accuracy
 
 Accuracy broken down by intent. Low scores highlight where a model struggles.
@@ -87,6 +86,8 @@ Accuracy broken down by intent. Low scores highlight where a model struggles.
 | `phi3.5:latest` | 82% | 92% | 90% | 57% | 82% | 23% |
 | `qwen2.5:1.5b-instruct` | 91% | 50% | 70% | 83% | 27% | 31% |
 | `gemma:2b-instruct` | 82% | 67% | 60% | 57% | 18% | 8% |
+
+<!-- historical:end -->
 
 ---
 

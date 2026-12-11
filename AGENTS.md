@@ -35,7 +35,9 @@ other's.
 second one is the honest half.**
 The 105-example set measures loud manipulation only. It does not test benign
 content, which is where the classifier is weak: 30 of 74 ordinary posts were
-flagged, 41%, with 10 of those blurred or hidden rather than merely labelled.
+flagged, 41%, with 10 of those blurred or hidden rather than merely labelled
+(`llama3.1:8b`, 2026-10-22; the first measurement was 10 of 27, 37%, on
+`gemma3:12b`, and that is the figure the store submission was halted on).
 Never publish an accuracy figure without the false-positive rate beside it.
 `KNOWN_LIMITS.md` is the authoritative record and is not a draft.
 
@@ -53,7 +55,7 @@ tests when there were 111.
 
 ```bash
 venv/bin/python -m pytest tests/              # 111 tests, Ollama mocked
-cd extension && npx jest                      # the extension suite, in CI
+cd extension && npm test                      # the extension suite, as CI runs it
 black server/ && ruff check server/
 python scripts/check_version.py               # version strings in step
 python scripts/check_docs.py                  # documents agree with the repo
