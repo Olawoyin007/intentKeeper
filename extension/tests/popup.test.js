@@ -29,6 +29,7 @@ const FIXTURE = `
   <div id="allowlist-empty"></div>
   <button id="allowlist-add"></button>
   <input id="allowlist-input">
+  <div id="page-scan" hidden></div>
 `;
 
 let popup;
@@ -39,6 +40,8 @@ beforeEach(() => {
   chrome.storage.local.set.mockReset().mockResolvedValue({});
   chrome.storage.local.remove = jest.fn().mockResolvedValue({});
   chrome.runtime.sendMessage.mockReset();
+  chrome.tabs.query.mockReset().mockResolvedValue([{ id: 1 }]);
+  chrome.tabs.sendMessage.mockReset();
   jest.resetModules();
   popup = require('../popup/popup');
 });
@@ -166,5 +169,111 @@ describe('allowlist add', () => {
     document.getElementById('allowlist-add').dispatchEvent(new Event('click'));
     await Promise.resolve();
     expect(chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('loadPageScan - what this page can actually see', () => {
+  const scanEl = () => document.getElementById('page-scan');
+  const reply = (o) => chrome.tabs.sendMessage.mockResolvedValue({
+    platform: 'twitter', onPage: 0, classified: 0, failed: 0,
+    mediaUnanalyzed: 0, skipped: 0, ...o,
+  });
+
+  // The whole point: when a platform renames the selector we hang off, the
+  // page just stops being tagged, which looks identical to a feed with
+  // nothing worth flagging.
+  test('says so when the adapter recognises nothing on the page', async () => {
+    reply({ onPage: 0 });
+    await popup.loadPageScan();
+    expect(scanEl().className).toContain('blind');
+    expect(scanEl().textContent).toContain('No twitter posts recognised');
+  });
+
+  test('asks the page using the message type the content script answers', async () => {
+    // Pins the popup half of the contract; the core tests pin the other half.
+    reply({ onPage: 5, classified: 5 });
+    await popup.loadPageScan();
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(1, { type: 'GET_PAGE_SCAN' });
+  });
+
+  test('reports the count when it is working', async () => {
+    reply({ onPage: 12, classified: 12 });
+    await popup.loadPageScan();
+    expect(scanEl().className).not.toContain('blind');
+    expect(scanEl().textContent).toBe('12 posts on this page: 12 classified');
+  });
+
+  // A two-second server blip marks a few posts failed, and they are never
+  // retried. Reporting that as the headline buried two hundred successes.
+  test('a few failures do not bury the successes', async () => {
+    reply({ onPage: 203, classified: 200, failed: 3 });
+    await popup.loadPageScan();
+    expect(scanEl().textContent).toContain('200 classified');
+    expect(scanEl().textContent).toContain('3 failed');
+  });
+
+  // Most feeds are a mixture, so this hint has to survive alongside
+  // classified posts rather than only firing on an all-media page.
+  test('the vision-model hint survives a mixed page', async () => {
+    reply({ onPage: 30, classified: 10, mediaUnanalyzed: 20 });
+    await popup.loadPageScan();
+    expect(scanEl().textContent).toContain('10 classified');
+    expect(scanEl().textContent).toContain('20 media not analysed');
+    expect(scanEl().textContent).toContain('OLLAMA_VISION_MODEL');
+  });
+
+  // Allowlisted authors and thin-text posts are deliberate outcomes. Counting
+  // them as nothing made a user's own choice read as "none classified yet".
+  test('deliberate skips are reported as skips, not as pending', async () => {
+    reply({ onPage: 12, skipped: 12 });
+    await popup.loadPageScan();
+    expect(scanEl().textContent).toContain('12 skipped');
+    expect(scanEl().textContent).not.toContain('pending');
+  });
+
+  test('anything unaccounted for is shown as pending', async () => {
+    reply({ onPage: 10, classified: 4 });
+    await popup.loadPageScan();
+    expect(scanEl().textContent).toContain('6 pending');
+  });
+
+  // The state a user is most likely to be in when they open the popup to
+  // check. A blank panel reads as the feature itself being broken.
+  test('says so when the extension is switched off', async () => {
+    chrome.tabs.sendMessage.mockResolvedValue({ platform: null, disabled: true });
+    await popup.loadPageScan();
+    expect(scanEl().hidden).toBe(false);
+    expect(scanEl().textContent).toContain('intentKeeper is off');
+  });
+
+  // Reddit's baseSelector is a getter that sniffs the DOM. If it throws, the
+  // port closes and the popup would otherwise show nothing - identical to an
+  // unsupported tab, for the one breakage this panel exists to surface.
+  test('reports a selector that threw rather than going quiet', async () => {
+    chrome.tabs.sendMessage.mockResolvedValue({
+      platform: null, error: 'selector is not valid',
+    });
+    await popup.loadPageScan();
+    expect(scanEl().className).toContain('blind');
+    expect(scanEl().textContent).toContain('could not be scanned');
+  });
+
+  test('stays hidden on a tab with no content script', async () => {
+    chrome.tabs.sendMessage.mockRejectedValue(new Error('no receiving end'));
+    await popup.loadPageScan();
+    expect(scanEl().hidden).toBe(true);
+  });
+
+  // The page answered but has no adapter running: it was loaded while the
+  // extension was off, and nothing re-runs init() when the toggle flips. The
+  // page is not being read and there is no other sign of it, so say what to
+  // do rather than going blank - this is the case the panel exists for.
+  test('tells you to reload a page that was never scanned', async () => {
+    chrome.tabs.sendMessage.mockResolvedValue({ platform: null });
+    await popup.loadPageScan();
+    expect(scanEl().hidden).toBe(false);
+    expect(scanEl().className).toContain('blind');
+    expect(scanEl().textContent).toContain('Reload it');
   });
 });
