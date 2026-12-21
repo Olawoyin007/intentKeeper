@@ -5,6 +5,12 @@ All notable changes to IntentKeeper are documented here.
 ## [Unreleased]
 
 ### Security
+- Pinned `semver` to `^7.8.6` to clear GHSA-rfgr-cjwv-66j6, a moderate ReDoS in
+  `node-semver` affecting `6.0.0 - 6.3.1 || 7.0.0 - 7.8.5`. One advisory over
+  two dependency paths. `npm audit` goes to 0. Dev-only, as ever: the
+  extension's `dependencies` block is empty and it ships no `node_modules`.
+
+### Security
 - Cleared **6 advisories** in the extension's dev toolchain - 2 high, 4
   moderate, which `npm audit` reports as 11 because it counts dependency paths
   rather than advisories. Three `overrides` floors raised: `minimatch`
