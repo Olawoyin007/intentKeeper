@@ -176,3 +176,44 @@ describe('buildSelector', () => {
     });
   });
 });
+
+describe('GET_PAGE_SCAN - the message contract the popup depends on', () => {
+  // The popup tests assert against a hand-written mock of this response, so
+  // without this test renaming the message type or a response key on one side
+  // only would fail nothing, and the feature would silently stop working.
+  function handler() {
+    jest.resetModules();
+    chrome.runtime.onMessage.addListener.mockClear();
+    require('../core/classifier.js');
+    const calls = chrome.runtime.onMessage.addListener.mock.calls;
+    return calls[calls.length - 1][0];
+  }
+
+  test('answers GET_PAGE_SCAN with the keys the popup reads', () => {
+    const sendResponse = jest.fn();
+    handler()({ type: 'GET_PAGE_SCAN' }, {}, sendResponse);
+
+    expect(sendResponse).toHaveBeenCalledTimes(1);
+    const reply = sendResponse.mock.calls[0][0];
+    expect(Object.keys(reply).sort()).toEqual(
+      ['classified', 'failed', 'mediaUnanalyzed', 'onPage', 'platform', 'skipped'].sort()
+    );
+  });
+
+  test('reports no platform before init() has run', () => {
+    // Fresh module: no adapter yet, so there is nothing to say and the popup
+    // must stay silent rather than blame an adapter it has not seen.
+    const sendResponse = jest.fn();
+    handler()({ type: 'GET_PAGE_SCAN' }, {}, sendResponse);
+
+    const reply = sendResponse.mock.calls[0][0];
+    expect(reply.platform).toBeNull();
+    expect(reply.onPage).toBe(0);
+  });
+
+  test('ignores messages it does not own', () => {
+    const sendResponse = jest.fn();
+    handler()({ type: 'SOMETHING_ELSE' }, {}, sendResponse);
+    expect(sendResponse).not.toHaveBeenCalled();
+  });
+});

@@ -20,7 +20,8 @@ const elements = {
   threshold: document.getElementById('threshold'),
   thresholdValue: document.getElementById('thresholdValue'),
   status: document.getElementById('status'),
-  statusText: document.getElementById('status-text')
+  statusText: document.getElementById('status-text'),
+  pageScan: document.getElementById('page-scan')
 };
 
 /**
@@ -204,6 +205,7 @@ if (typeof module === 'undefined') {
   checkHealth();
   loadCorrectionsCount();
   loadAllowlist();
+  loadPageScan();
 }
 
 // Expose functions for testing in Node (Jest). No-op in the browser popup.
@@ -215,5 +217,106 @@ if (typeof module !== 'undefined') {
     loadCorrectionsCount,
     loadAllowlist,
     INTENT_KEYS,
+    loadPageScan,
   };
+}
+
+
+/**
+ * Ask the current page what its adapter can see, and say so.
+ *
+ * This is the one place that can tell you an adapter has gone blind. When a
+ * platform renames the selector we hang off, the page simply stops being
+ * tagged - which looks exactly like a feed with nothing worth flagging.
+ *
+ * The status badge cannot carry it: it fades on a timer the 3s rescan keeps
+ * resetting, and a settings page, a Shorts tab and a dead adapter all match
+ * nothing, so it sat there crying wolf about working adapters. The popup is
+ * read on demand, so none of that applies.
+ *
+ * Asked on demand, counted from the DOM at that moment. Nothing is stored and
+ * nothing leaves the machine.
+ */
+async function loadPageScan() {
+  if (!elements.pageScan) return;
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    if (!tab || tab.id == null) return;
+
+    const scan = await browser.tabs.sendMessage(tab.id, { type: 'GET_PAGE_SCAN' });
+    if (!scan) return;
+
+    elements.pageScan.hidden = false;
+    elements.pageScan.className = 'page-scan';
+
+    if (scan.disabled) {
+      // The commonest state for someone opening the popup to look. A blank
+      // panel here reads as the feature being broken.
+      elements.pageScan.textContent =
+        'intentKeeper is off. Posts on this page are not being read.';
+      return;
+    }
+
+    if (scan.error) {
+      // The selector code itself threw - which is adapter breakage, and the
+      // thing this panel exists to surface.
+      elements.pageScan.className = 'page-scan blind';
+      elements.pageScan.textContent =
+        `This page could not be scanned: ${scan.error}. The adapter may need updating.`;
+      return;
+    }
+
+    if (!scan.platform) {
+      // Enabled, but this page was loaded while it was off: init() bailed
+      // early and nothing re-runs it when the toggle flips, so nothing is
+      // being read and the user has no way to know.
+      elements.pageScan.className = 'page-scan blind';
+      elements.pageScan.textContent =
+        'This page has not been scanned. Reload it to start reading posts.';
+      return;
+    }
+
+    if (scan.onPage === 0) {
+      // Stated as what was seen, not as a diagnosis: a settings page and a
+      // broken adapter look identical from here, and only you can tell which.
+      elements.pageScan.className = 'page-scan blind';
+      elements.pageScan.textContent =
+        `No ${scan.platform} posts recognised on this page. Normal on settings `
+        + `and profile pages, and on a feed that is still loading; if it keeps `
+        + `saying this on a loaded feed, the adapter may need updating.`;
+      return;
+    }
+
+    // Additive, not first-match-wins. Ordering these as branches meant one
+    // stale failure outranked two hundred successes for the life of the page,
+    // and the vision-model hint could only ever fire on a feed that was 100%
+    // media - a dead branch on any real page.
+    const parts = [];
+    if (scan.classified > 0) parts.push(`${scan.classified} classified`);
+    if (scan.failed > 0) parts.push(`${scan.failed} failed`);
+    if (scan.mediaUnanalyzed > 0) parts.push(`${scan.mediaUnanalyzed} media not analysed`);
+    if (scan.skipped > 0) parts.push(`${scan.skipped} skipped`);
+
+    const pending = scan.onPage - scan.classified - scan.failed
+      - scan.mediaUnanalyzed - scan.skipped;
+    if (pending > 0) parts.push(`${pending} pending`);
+
+    elements.pageScan.textContent = `${scan.onPage} posts on this page: ${parts.join(', ')}`;
+
+    if (scan.mediaUnanalyzed > 0) {
+      // A configuration answer, not a fault - and it has to survive alongside
+      // classified posts, because most feeds are a mixture.
+      elements.pageScan.textContent +=
+        '. Set OLLAMA_VISION_MODEL to include the media ones.';
+    }
+  } catch (e) {
+    // Usually benign: no content script on this tab - a new tab, a different
+    // site, or the page loaded before the extension did. Logged because this
+    // is the extension's first use of browser.tabs, and a permission problem
+    // here would be indistinguishable from the benign case: a panel that
+    // never appears.
+    if (typeof console !== 'undefined') {
+      console.debug('IntentKeeper: page scan unavailable -', e && e.message);
+    }
+  }
 }
